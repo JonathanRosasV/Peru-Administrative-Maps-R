@@ -1,111 +1,45 @@
-########################################################################################################
-####
-####    Mapa del Perú a nivel departamental, provincial y distrital
-####
-########################################################################################################
-# Cargamos las librerias que vamos a necesitar
+# Mapas del Peru a nivel nacional, departamental, provincial y distrital
+# Maps of Peru at national, department, province and district level (GADM 4.1)
+#
+# Codigo reproducible: descarga los limites administrativos de GADM con {geodata}
+# y los grafica con {sf} y {ggplot2}. Requiere R >= 4.1.
+
 if (!require("pacman")) install.packages("pacman")
-pacman::p_load(dplyr)
-pacman::p_load(raster)
+pacman::p_load(geodata, sf, dplyr, ggplot2)
 
-# Para este ejemplo, vamos a utilizar los datos de Peru.
-## Para buscar otros paises, ir a: https://gadm.org/index.html
+# Carpeta temporal para los archivos descargados
+dir_datos <- file.path(tempdir(), "gadm")
 
-# Peru
-### Descargamos los datos a nivel país
-per_0 <- getData("GADM", country = "PER", level = 0)
-### Gráfico a nivel país
-ggplot() +
-  geom_polygon(data = per_0,
-               aes(x = long, y = lat, group = group),
-               color = "black",
-               fill = "coral3") +
-  labs(title = "Perú", 
-       x = "Longitud",
-       y = "Latitud") +
-  theme_bw() +
-  theme(panel.border = element_blank(), panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(), axis.line = element_line(colour = "grey"))
+# Descarga los limites de GADM para un nivel administrativo y los convierte a sf
+descargar_peru <- function(nivel) {
+  geodata::gadm(country = "PER", level = nivel, path = dir_datos) |>
+    sf::st_as_sf()
+}
 
-## Datos a nivel departamental
-### Descargamos la data a nivel de departamentos
-per_1 <- getData("GADM", country = "PER", level = 1)
-### Gráfico a nivel de departamento
-ggplot() +
-  geom_polygon(data = per_1,
-               aes(x = long, y = lat, group=group),
-               color= "white",
-               fill = "coral3")+
-  labs(title = "Perú: Departamentos",
-       x = "Longitud",
-       y = "Latitud") +
-  theme_bw() +
-  theme(panel.border = element_blank(), panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(), axis.line = element_line(colour = "grey"))
+per_0 <- descargar_peru(0)  # pais
+per_1 <- descargar_peru(1)  # departamentos
+per_2 <- descargar_peru(2)  # provincias
+per_3 <- descargar_peru(3)  # distritos
 
-## Datos a nivel provincial
-### Descargamos la data a nivel de provincias
-per_2 <- getData("GADM", country = "PER", level = 2)
-### Gráfico a nivel de provincia
-ggplot() +
-  geom_polygon(data = per_2,
-               aes(x = long, y = lat, group=group),
-               color= "white",
-               fill = "coral3")+
-  labs(title = "Perú: Provincias",
-       x = "Longitud",
-       y = "Latitud") +
-  theme_bw() +
-  theme(panel.border = element_blank(), panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(), axis.line = element_line(colour = "grey"))
+# Funcion de grafico comun
+mapa <- function(datos, titulo, borde = "white", grosor = 0.2) {
+  ggplot(datos) +
+    geom_sf(fill = "coral3", color = borde, linewidth = grosor) +
+    labs(title = titulo, x = "Longitud", y = "Latitud") +
+    theme_minimal()
+}
 
-## Datos a nivel distrital
-### Descargamos la data a nivel de distritos
-per_3 <- getData("GADM", country = "PER", level = 3)
-#### Gráfico a nivel de provincia
-ggplot() +
-  geom_polygon(data = per_3,
-               aes(x = long, y = lat, group=group),
-               color= "white",
-               fill = "coral3",
-               size = 0.1)+
-  labs(title = "Perú: Distritos",
-       x = "Longitud",
-       y = "Latitud") +
-  theme_bw() +
-  theme(panel.border = element_blank(), panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(), axis.line = element_line(colour = "grey"))
+mapa(per_0, "Peru", borde = "black")
+mapa(per_1, "Peru: Departamentos")
+mapa(per_2, "Peru: Provincias")
+mapa(per_3, "Peru: Distritos", grosor = 0.05)
 
-## Solo mostrar las provincias del departamento de Lima
-### Creamos una sub-base solo para el departamento de lima
-per_2_sub <- subset(per_2, NAME_1 %in% c("Lima"))
-#### Gráfico de las provincias del departamento de Lima
-ggplot() +
-  geom_polygon(data = per_2_sub,
-               aes(x = long, y = lat, group=group),
-               color= "white",
-               fill = "coral3",
-               size = 0.1)+
-  labs(title = "Lima: Provincias",
-       x = "Longitud",
-       y = "Latitud") +
-  theme_bw() +
-  theme(panel.border = element_blank(), panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(), axis.line = element_line(colour = "grey"))
+# Provincias del departamento de Lima (GADM separa Lima Metropolitana como "Lima Province")
+mapa(filter(per_2, NAME_1 %in% c("Lima", "Lima Province")), "Lima: Provincias")
 
-## Solo mostrar los distritos de la provincia de Lima
-### Creamos una sub-base solo para la provincia de lima
-per_3_sub <- subset(per_3, NAME_2 %in% c("Lima"))
-#### Gráfico de las distritos de la provincia de Lima
-ggplot() +
-  geom_polygon(data = per_3_sub,
-               aes(x = long, y = lat, group=group),
-               color= "white",
-               fill = "coral3",
-               size = 0.1)+
-  labs(title = "Provincia de Lima: Distritos",
-       x = "Longitud",
-       y = "Latitud") +
-  theme_bw() +
-  theme(panel.border = element_blank(), panel.grid.major = element_blank(),
-        panel.grid.minor = element_blank(), axis.line = element_line(colour = "grey"))
+# Distritos de la provincia de Lima
+mapa(filter(per_3, NAME_2 == "Lima"), "Provincia de Lima: Distritos")
+
+# Para guardar un mapa:
+# ggsave("peru_departamentos.png", mapa(per_1, "Peru: Departamentos"),
+#        width = 6, height = 8, dpi = 300)
